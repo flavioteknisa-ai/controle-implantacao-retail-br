@@ -1218,8 +1218,8 @@ def nova_ferias():
         sel_colab    = current_user.colaborador_id
         colaboradores = [c for c in colaboradores if c.id == sel_colab]
     elif current_user.is_coordenador:
-        # Coordenador: pode solicitar para qualquer colaborador cadastrado
-        # (inclusive ele mesmo) — a aprovação final continua com o gestor.
+        # Coordenador: lança férias para qualquer colaborador cadastrado
+        # (inclusive ele mesmo), já aprovadas — sem passar pelo gestor.
         sel_colab = request.args.get('colab', type=int)
     else:
         # Gestor/Master: acesso total
@@ -1231,7 +1231,7 @@ def nova_ferias():
             status_sel = 'Solicitado'
         elif current_user.is_coordenador:
             colab_id   = int(request.form.get('colaborador_id', 0))
-            status_sel = 'Solicitado'
+            status_sel = 'Planejado'
         else:
             colab_id   = int(request.form.get('colaborador_id', 0))
             status_sel = request.form.get('status', 'Planejado')
@@ -1304,7 +1304,7 @@ def nova_ferias():
         if modo_solicitacao:
             flash('Solicitação enviada! O gestor irá analisar em breve.', 'success')
         elif current_user.is_coordenador:
-            flash(f'Férias de {colab.nome} solicitadas com sucesso!', 'success')
+            flash(f'Férias de {colab.nome} registradas com sucesso!', 'success')
         else:
             flash(f'Férias de {colab.nome} registradas com sucesso!', 'success')
         cache.delete('carregar_tudo')
@@ -1323,6 +1323,7 @@ def aprovar_solicitacao(fid):
     f_db = FeriasDB.query.get_or_404(fid)
     f_db.status = 'Planejado'
     db.session.commit()
+    cache.delete('carregar_tudo')
     colab = ColaboradorDB.query.get(f_db.colaborador_id)
     flash(f'Solicitação de {colab.nome if colab else "colaborador"} aprovada!', 'success')
     return redirect(url_for('index'))
@@ -1334,6 +1335,7 @@ def rejeitar_solicitacao(fid):
     f_db = FeriasDB.query.get_or_404(fid)
     f_db.status = 'Cancelado'
     db.session.commit()
+    cache.delete('carregar_tudo')
     colab = ColaboradorDB.query.get(f_db.colaborador_id)
     flash(f'Solicitação de {colab.nome if colab else "colaborador"} rejeitada.', 'warning')
     return redirect(url_for('index'))
@@ -1397,6 +1399,7 @@ def confirmar_ferias(fid):
     f_db = FeriasDB.query.get_or_404(fid)
     f_db.status = 'Confirmado'
     db.session.commit()
+    cache.delete('carregar_tudo')
     colab = ColaboradorDB.query.get(f_db.colaborador_id)
     flash(f'Férias de {colab.nome if colab else "colaborador"} confirmadas!', 'success')
     return redirect(url_for('index'))
@@ -1408,6 +1411,7 @@ def reprovar_ferias(fid):
     f_db = FeriasDB.query.get_or_404(fid)
     f_db.status = 'Cancelado'
     db.session.commit()
+    cache.delete('carregar_tudo')
     colab = ColaboradorDB.query.get(f_db.colaborador_id)
     flash(f'Férias de {colab.nome if colab else "colaborador"} canceladas.', 'danger')
     return redirect(url_for('index'))

@@ -168,7 +168,7 @@
             {% if modo_solicitacao %}
             Sua solicitação será analisada pelo gestor antes de ser confirmada.
             {% elif is_coordenador %}
-            Férias serão registradas como "Solicitado" e precisarão de aprovação do gestor.
+            Férias serão registradas já aprovadas (Planejado). Validações: mínimo 12 meses de admissão · sem sobreposição · saldo suficiente
             {% else %}
             Validações: mínimo 12 meses de admissão · sem sobreposição · saldo suficiente
             {% endif %}
@@ -177,7 +177,7 @@
           <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary fw-semibold">
               <i class="bi bi-check-lg me-1"></i>
-              {% if modo_solicitacao or is_coordenador %}Enviar Solicitação{% else %}Registrar{% endif %}
+              {% if modo_solicitacao %}Enviar Solicitação{% else %}Registrar{% endif %}
             </button>
             <a href="/" class="btn btn-outline-secondary">Cancelar</a>
           </div>
