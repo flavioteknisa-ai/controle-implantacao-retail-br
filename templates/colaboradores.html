@@ -217,11 +217,13 @@
                       <i class="bi bi-sliders"></i>
                     </button>
                     {% endif %}
-                    <form method="POST" action="/excluir-colaborador/{{ item.colaborador.id }}" style="display:inline;">
+                    <form method="POST" action="/inativar-colaborador/{{ item.colaborador.id }}" style="display:inline;">
                       <button class="btn btn-sm btn-outline-danger py-0 px-2"
-                              onclick="return confirm('Remover {{ item.colaborador.nome }} permanentemente?')"
-                              data-bs-toggle="tooltip" title="Remover permanentemente">
-                        <i class="bi bi-trash3"></i>
+                              onclick="return confirm('Inativar {{ item.colaborador.nome|e }}?
+
+Ele(a) sai da lista de colaboradores, do cadastro de férias e da timeline. As férias registradas ficam guardadas e voltam se ele(a) for reativado(a).')"
+                              data-bs-toggle="tooltip" title="Inativar colaborador">
+                        <i class="bi bi-person-x"></i>
                       </button>
                     </form>
                   </div>
@@ -236,6 +238,32 @@
   </div>
 </div>
 {% endfor %}
+
+{% if inativos %}
+<div class="card fade-in mb-4">
+  <div class="card-header d-flex align-items-center justify-content-between" role="button"
+       data-bs-toggle="collapse" data-bs-target="#listaInativos" aria-expanded="false">
+    <span><i class="bi bi-person-x me-2"></i>Colaboradores inativos
+      <span class="badge bg-secondary ms-1">{{ inativos|length }}</span></span>
+    <i class="bi bi-chevron-down small text-muted"></i>
+  </div>
+  <div class="collapse" id="listaInativos">
+    <ul class="list-group list-group-flush">
+      {% for c in inativos %}
+      <li class="list-group-item d-flex align-items-center justify-content-between">
+        <span>{{ c.nome }} <span class="text-muted small ms-2">{{ c.time }}</span></span>
+        <form method="POST" action="/reativar-colaborador/{{ c.id }}" class="m-0">
+          <button class="btn btn-sm btn-outline-success py-0 px-2"
+                  onclick="return confirm('Reativar {{ c.nome|e }}?')">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reativar
+          </button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
 
 <div id="semResultados" class="text-center py-5 text-muted" style="display:none;">
   <i class="bi bi-person-x" style="font-size:2.5rem;opacity:.3;"></i>

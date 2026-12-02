@@ -540,8 +540,11 @@ def _carregar_colaboradores_cached():
 
 def carregar_tudo():
     colaboradores = _carregar_colaboradores_cached()
-    # Single query: all non-cancelled ferias, split in Python
-    ferias_todos = FeriasDB.query.filter(FeriasDB.status != 'Cancelado').all()
+    # Single query: all non-cancelled ferias, split in Python.
+    # Ferias de colaborador inativo ficam de fora de todas as telas de ferias.
+    ids_ativos = {c.id for c in colaboradores}
+    ferias_todos = [f for f in FeriasDB.query.filter(FeriasDB.status != 'Cancelado').all()
+                    if f.colaborador_id in ids_ativos]
     ferias_plan  = [db_to_ferias(f) for f in ferias_todos if f.status != 'Realizado']
     ferias_real  = [db_to_ferias(f) for f in ferias_todos if f.status == 'Realizado']
     return colaboradores, ferias_plan, ferias_real
@@ -1085,8 +1088,11 @@ def listar_colaboradores():
                        'key': cargo_key, 'itens': membros})
 
     filtro_label = {'ferias_hoje': 'Em férias hoje', 'proximos30': 'Saem em 30 dias'}.get(filtro, '')
+    inativos = []
+    if current_user.is_gestor:
+        inativos = ColaboradorDB.query.filter_by(ativo=False).order_by(ColaboradorDB.nome).all()
     return render_template('colaboradores.html', grupos=grupos, filtro_ativo=filtro,
-                           filtro_label=filtro_label, hoje=hoje)
+                           filtro_label=filtro_label, hoje=hoje, inativos=inativos)
 
 
 @app.route('/colaborador/<int:cid>/ajuste-saldo', methods=['POST'])
@@ -1184,21 +1190,35 @@ def editar_colaborador(cid):
     return render_template('editar_colaborador.html', colab=colab,
                            cargo_atual=cargo_atual, uf_atual=uf_atual)
 
-# ─── Rota: Excluir colaborador ────────────────────────────────────────────────
+# ─── Rota: Inativar / Reativar colaborador ────────────────────────────────────
 
+@app.route('/inativar-colaborador/<int:cid>', methods=['POST'])
 @app.route('/excluir-colaborador/<int:cid>', methods=['POST'])
 @login_required
 @gestor_required
 def excluir_colaborador(cid):
+    """Inativa o colaborador: some da lista de colaboradores, do cadastro de
+    ferias, da timeline e dos indicadores. As ferias dele ficam guardadas
+    (nao sao canceladas), e voltam a aparecer se ele for reativado."""
     c_db = ColaboradorDB.query.get_or_404(cid)
     c_db.ativo = False
-    FeriasDB.query.filter_by(colaborador_id=cid).filter(
-        FeriasDB.status.notin_(['Cancelado', 'Realizado'])
-    ).update({'status': 'Cancelado'})
     db.session.commit()
     cache.delete('carregar_tudo')
     cache.delete('coordenadores')
-    flash(f'"{c_db.nome}" removido da equipe.', 'warning')
+    flash(f'"{c_db.nome}" foi inativado e não aparece mais nas telas de férias.', 'warning')
+    return redirect(url_for('listar_colaboradores'))
+
+
+@app.route('/reativar-colaborador/<int:cid>', methods=['POST'])
+@login_required
+@gestor_required
+def reativar_colaborador(cid):
+    c_db = ColaboradorDB.query.get_or_404(cid)
+    c_db.ativo = True
+    db.session.commit()
+    cache.delete('carregar_tudo')
+    cache.delete('coordenadores')
+    flash(f'"{c_db.nome}" foi reativado.', 'success')
     return redirect(url_for('listar_colaboradores'))
 
 # ─── Rota: Nova / Solicitar férias ────────────────────────────────────────────
