@@ -276,7 +276,7 @@
             {% endfor %}
 
             <!-- Linha do hoje -->
-            {% if hoje_pct is defined and 0 <= hoje_pct <= 100 %}
+            {% if hoje_pct is not none and 0 <= hoje_pct <= 100 %}
             <div style="position:absolute;left:{{ hoje_pct }}%;top:-4px;bottom:-4px;
                         width:2px;background:#e53935;z-index:10;pointer-events:none;"
                  data-bs-toggle="tooltip" title="Hoje"></div>

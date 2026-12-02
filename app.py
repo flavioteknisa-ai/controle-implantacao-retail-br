@@ -955,6 +955,11 @@ def timeline():
     except Exception:
         ini_date = hoje.date().replace(day=1)
         fim_date = (hoje + relativedelta(months=5)).date()
+    if fim_date < ini_date:
+        # Mes final antes do inicial: inverte para mostrar o intervalo pedido.
+        ini_str, fim_str = fim_str, ini_str
+        ini_date, fim_date = (fim_date.replace(day=1),
+                              (ini_date + relativedelta(months=1) - timedelta(days=1)))
 
     total_dias = (fim_date - ini_date).days + 1
     meses_pt   = ['', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
