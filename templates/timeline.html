@@ -22,6 +22,19 @@
     pointer-events: none;
     z-index: 3;
   }
+  /* Conflito: borda vermelha na barra + hachurado nos dias sobrepostos */
+  .tl-conflito { box-shadow: 0 0 0 2px #d32f2f; }
+  .tl-sobreposicao {
+    position:absolute; top:0; bottom:0; z-index:4; pointer-events:none; border-radius:3px;
+    background: repeating-linear-gradient(45deg, rgba(211,47,47,.85), rgba(211,47,47,.85) 3px,
+                rgba(211,47,47,.35) 3px, rgba(211,47,47,.35) 6px);
+  }
+  .tl-conflito-badge {
+    position:absolute; top:-7px; z-index:6; pointer-events:none;
+    width:15px; height:15px; border-radius:50%; background:#d32f2f; color:#fff;
+    font-size:.62rem; font-weight:900; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 1px 3px rgba(0,0,0,.3);
+  }
   /* Ícone de alerta para Solicitado */
   .tl-solicitado-badge {
     position: absolute;
@@ -75,6 +88,32 @@
   </div>
 </div>
 
+{% if conflitos_periodo %}
+<div class="alert alert-danger fade-in mb-3 py-2">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2" role="button"
+       data-bs-toggle="collapse" data-bs-target="#listaConflitosTl" aria-expanded="false">
+    <span class="fw-semibold">
+      <i class="bi bi-exclamation-triangle-fill me-1"></i>
+      {{ conflitos_periodo|length }} conflito{{ 's' if conflitos_periodo|length > 1 }} de férias neste período
+      <span class="fw-normal small">· pessoas do mesmo time ausentes ao mesmo tempo</span>
+    </span>
+    <span class="small">ver detalhes <i class="bi bi-chevron-down"></i></span>
+  </div>
+  <div class="collapse" id="listaConflitosTl">
+    <ul class="mb-0 mt-2 small ps-3">
+      {% for c in conflitos_periodo %}
+      <li>
+        <strong>{{ c.nome_a }}</strong> × <strong>{{ c.nome_b }}</strong>
+        · {{ c.time }} · {{ c.ini.strftime('%d/%m/%Y') }} a {{ c.fim.strftime('%d/%m/%Y') }}
+        ({{ c.dias }} dia{{ 's' if c.dias > 1 }})
+        {% if c.aprovado %}<span class="badge bg-secondary ms-1">conflito aprovado</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+
 <!-- Legenda -->
 <div class="d-flex flex-wrap gap-3 mb-3 fade-in" style="font-size:.78rem;">
   <div class="d-flex align-items-center gap-1">
@@ -95,6 +134,11 @@
       <span style="position:absolute;top:-5px;right:-4px;font-size:.55rem;background:#f57f17;color:#fff;border-radius:50%;width:12px;height:12px;display:flex;align-items:center;justify-content:center;font-weight:900;">!</span>
     </div>
     <span class="text-muted">Solicitado <span style="color:#f57f17;">(aguardando aprovação)</span></span>
+  </div>
+  <div class="d-flex align-items-center gap-1">
+    <div style="width:28px;height:12px;border-radius:3px;box-shadow:0 0 0 2px #d32f2f;
+                background:repeating-linear-gradient(45deg,rgba(211,47,47,.85),rgba(211,47,47,.85) 3px,rgba(211,47,47,.35) 3px,rgba(211,47,47,.35) 6px);"></div>
+    <span class="text-muted">Conflito <span style="color:#d32f2f;">(dias sobrepostos no mesmo time)</span></span>
   </div>
   <div class="d-flex align-items-center gap-1">
     <div style="width:2px;height:14px;background:#e53935;"></div>
@@ -172,7 +216,7 @@
                 {{ row.nome[:2].upper() }}
               </div>
               <div style="min-width:0;">
-                <div class="fw-semibold text-truncate" style="font-size:.78rem;max-width:115px;">{{ row.nome }}</div>
+                <div class="fw-semibold text-truncate" style="font-size:.78rem;max-width:115px;">{% if row.tem_conflito %}<i class="bi bi-exclamation-triangle-fill me-1" style="color:#d32f2f;" title="Férias em conflito"></i>{% endif %}{{ row.nome }}</div>
                 {% if row.uf %}
                 <span style="font-size:.65rem;color:#888;font-weight:600;">{{ row.uf }}</span>
                 {% endif %}
@@ -199,7 +243,7 @@
             {% for seg in row.segmentos %}
             <!-- Segmento: clicável → editar -->
             {% set nao_confirmado = seg.status in ('Planejado', 'Solicitado') %}
-            <div class="tl-seg {% if nao_confirmado %}tl-nao-confirmado{% endif %}"
+            <div class="tl-seg {% if nao_confirmado %}tl-nao-confirmado{% endif %} {% if seg.conflito %}tl-conflito{% endif %}"
                  style="position:absolute;left:{{ seg.left }}%;width:{{ seg.width }}%;top:0;bottom:0;
                         background:{{ row.cor }};border-radius:4px;opacity:{{ seg.opacity }};
                         display:flex;align-items:center;padding:0 6px;overflow:hidden;z-index:2;
@@ -223,6 +267,12 @@
               <span class="tl-solicitado-badge" title="Aguardando aprovação">!</span>
               {% endif %}
             </div>
+            {% for o in seg.sobreposicoes %}
+            <div class="tl-sobreposicao" style="left:{{ o.left }}%;width:{{ o.width }}%;"></div>
+            {% endfor %}
+            {% if seg.conflito %}
+            <span class="tl-conflito-badge" style="left:calc({{ seg.left + seg.width }}% - 8px);">!</span>
+            {% endif %}
             {% endfor %}
 
             <!-- Linha do hoje -->

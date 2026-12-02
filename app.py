@@ -974,6 +974,37 @@ def timeline():
         hoje_pct = round(((hoje.date() - ini_date).days / total_dias) * 100, 2)
 
     from collections import defaultdict
+
+    # Conflitos: mesma regra do resto do sistema - duas pessoas do mesmo time
+    # (cargo + UF, ex.: "Consultor - MG") com ferias sobrepostas.
+    colab_tl = {c.id: c for c in colaboradores
+                if c.ativo and parse_cargo_uf(c.time)[0] != 'estagiario'}
+    ferias_tl = [f for f in ferias_plan
+                 if f.status not in ('Cancelado', 'Solicitado') and f.colaborador_id in colab_tl]
+    conflitos_por_fid = defaultdict(list)
+    conflitos_periodo = []
+    for ia, fa in enumerate(ferias_tl):
+        time_a = colab_tl[fa.colaborador_id].time
+        for fb in ferias_tl[ia + 1:]:
+            if fb.colaborador_id == fa.colaborador_id or colab_tl[fb.colaborador_id].time != time_a:
+                continue
+            o_ini = max(fa.data_inicio.date(), fb.data_inicio.date())
+            o_fim = min(fa.data_fim.date(), fb.data_fim.date())
+            if o_ini > o_fim:
+                continue
+            conflitos_por_fid[fa.id].append((fb, o_ini, o_fim))
+            conflitos_por_fid[fb.id].append((fa, o_ini, o_fim))
+            if o_fim >= ini_date and o_ini <= fim_date:
+                conflitos_periodo.append({
+                    'nome_a': colab_tl[fa.colaborador_id].nome,
+                    'nome_b': colab_tl[fb.colaborador_id].nome,
+                    'time': time_a, 'ini': o_ini, 'fim': o_fim,
+                    'dias': (o_fim - o_ini).days + 1,
+                    'aprovado': bool(getattr(fa, 'conflito_aprovado', False)
+                                     or getattr(fb, 'conflito_aprovado', False)),
+                })
+    conflitos_periodo.sort(key=lambda c: (c['ini'], c['nome_a']))
+
     grupos_raw = defaultdict(list)
     for i, colab in enumerate(colaboradores):
         if not colab.ativo: continue
@@ -989,7 +1020,20 @@ def timeline():
             width = round(((clip_fim - clip_ini).days + 1) / total_dias * 100, 2)
             opacity = '1' if f.status == 'Confirmado' else '0.55'
             label = f"{colab.nome}: {f_ini.strftime('%d/%m')}–{f_fim.strftime('%d/%m')} ({f.dias}d) · {f.status}"
+            conflitos_seg, sobreposicoes = [], []
+            for outra, o_ini, o_fim in conflitos_por_fid.get(f.id, []):
+                conflitos_seg.append(f"{colab_tl[outra.colaborador_id].nome} "
+                                     f"({o_ini.strftime('%d/%m')}–{o_fim.strftime('%d/%m')})")
+                c_ini, c_fim = max(o_ini, ini_date), min(o_fim, fim_date)
+                if c_ini <= c_fim:
+                    sobreposicoes.append({
+                        'left':  round(((c_ini - ini_date).days / total_dias) * 100, 2),
+                        'width': round(((c_fim - c_ini).days + 1) / total_dias * 100, 2),
+                    })
+            if conflitos_seg:
+                label += ' · ⚠ Conflito com ' + ', '.join(conflitos_seg)
             segs.append({'left': left, 'width': width, 'opacity': opacity,
+                         'conflito': bool(conflitos_seg), 'sobreposicoes': sobreposicoes,
                          'dias': f.dias, 'label': label, 'fid': f.id,
                          'data_inicio_real': f_ini.strftime('%Y-%m-%d'),
                          'data_fim_real':    f_fim.strftime('%Y-%m-%d'),
@@ -997,6 +1041,7 @@ def timeline():
         grupos_raw[cargo_tl].append({
             'nome': colab.nome, 'uf': uf_tl, 'cor': cor_colab(i),
             'segmentos': segs, 'tem_ferias': bool(segs),
+            'tem_conflito': any(s['conflito'] for s in segs),
             'id': colab.id, 'cargo': cargo_tl,
         })
 
@@ -1029,6 +1074,7 @@ def timeline():
         filtro_inicio=ini_str, filtro_fim=fim_str,
         periodo_label=periodo_label, meses_header=meses_header,
         dados_timeline=dados_timeline, hoje_pct=hoje_pct,
+        conflitos_periodo=conflitos_periodo,
     )
 
 # ─── Rota: Colaboradores ──────────────────────────────────────────────────────
